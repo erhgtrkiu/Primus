@@ -19,8 +19,8 @@
 Нужны: **Python 3.10+** (только стандартная библиотека, зависимостей нет) и для локального режима — **[Ollama](https://ollama.com/download)**.
 
 ```bash
-git clone https://github.com/erhgtrkiu/PrimusAI.git
-cd PrimusAI
+git clone https://github.com/erhgtrkiu/Primus.git
+cd Primus
 ollama pull qwen3.5        # или любая другая модель
 ```
 
