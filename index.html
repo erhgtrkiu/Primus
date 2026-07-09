@@ -149,7 +149,7 @@
   <div class="logo" id="hAva">P</div>
   <div>
     <h1 id="hName">Primus</h1>
-    <div class="sub" id="hSub">выбери персонажа · qwen3.5 · всё локально</div>
+    <div class="sub" id="hSub">выбери персонажа</div>
   </div>
   <div class="spacer"></div>
   <button id="back" class="hidden" onclick="event.stopPropagation()">← Персонажи</button>
@@ -162,8 +162,8 @@
     <h3>⚙ Настройки движка</h3>
     <label>Бэкенд</label>
     <div class="radio">
-      <button id="beOllama">Ollama (локально)</button>
       <button id="beApi">API-ключ (облако)</button>
+      <button id="beOllama">Ollama (локально)</button>
     </div>
     <div id="ollamaFields">
       <label>Модель Ollama</label>
@@ -176,8 +176,8 @@
       <label>API-ключ</label>
       <input type="password" id="sKey" placeholder="sk-...">
       <label>Модель</label>
-      <input type="text" id="sModel" placeholder="например anthropic/claude-sonnet-5">
-      <div class="setnote">Подходит OpenRouter, OpenAI и любой сервис с OpenAI-совместимым API. Ключ хранится только в твоём браузере и уходит только на выбранный сервис.</div>
+      <input type="text" id="sModel" placeholder="meta-llama/llama-3.3-70b-instruct:free">
+      <div class="setnote">Бесплатный ключ: <b>openrouter.ai</b> → Sign in → Keys → Create Key. Модели с пометкой <b>:free</b> бесплатны. Подходит и OpenAI, и любой сервис с OpenAI-совместимым API. Ключ хранится только в твоём браузере и уходит только на выбранный сервис.</div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">
       <button id="setCancel">Отмена</button>
@@ -368,7 +368,7 @@ const ANALYZE_EVERY = 12; // сообщений между авто-анализ
 
 // ============ НАСТРОЙКИ ДВИЖКА ============
 const $ = id => document.getElementById(id);
-const DEFAULT_CFG = { backend: 'ollama', ollamaModel: 'qwen3.5', base: 'https://openrouter.ai/api/v1', key: '', model: '' };
+const DEFAULT_CFG = { backend: 'api', ollamaModel: 'qwen3.5', base: 'https://openrouter.ai/api/v1', key: '', model: 'meta-llama/llama-3.3-70b-instruct:free' };
 let cfg = { ...DEFAULT_CFG, ...JSON.parse(localStorage.getItem('primus_cfg') || '{}') };
 
 function engineLabel() {
@@ -720,7 +720,9 @@ async function send() {
       analyze(false); // фоновый анализ каждые ~12 сообщений
     }
   } catch (e) {
-    setText(bubble, '⚠ Ошибка: ' + e.message + '\n\nПроверь, что Ollama запущена (start.bat запускает её сам).');
+    setText(bubble, '⚠ Ошибка: ' + e.message + '\n\n' + (cfg.backend === 'api'
+      ? 'Проверь API-ключ и название модели в настройках (⚙).'
+      : 'Проверь, что Ollama запущена и модель скачана (ollama pull ' + cfg.ollamaModel + ').'));
   } finally {
     busy = false; sendBtn.disabled = false; input.focus();
   }
@@ -770,6 +772,11 @@ $('analyzeBtn').onclick = () => analyze(true);
 
 buildGrid();
 showPicker();
+
+// первый запуск: облачный режим без ключа — сразу открываем настройки
+if (cfg.backend === 'api' && !cfg.key) {
+  openSettings();
+}
 </script>
 </body>
 </html>
