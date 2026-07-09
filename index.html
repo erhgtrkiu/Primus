@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Primus — RP чат</title>
+<style>
+  :root {
+    --bg: #0d0f14; --panel: #151823; --panel2: #1c2030;
+    --accent: #8b5cf6; --accent2: #a78bfa; --text: #e5e7eb; --dim: #8b90a0;
+    --user: #2a2f45; --ai: #1a1e2e;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+    height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 12px 20px; background: var(--panel);
+    border-bottom: 1px solid #262b3d;
+    display: flex; align-items: center; gap: 12px;
+  }
+  header.clickable { cursor: pointer; }
+  header.clickable:hover { background: #191d2c; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), #ec4899);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: #fff;
+  }
+  header h1 { font-size: 17px; }
+  header .sub { font-size: 12px; color: var(--dim); }
+  header .spacer { flex: 1; }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid #303650;
+    border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 13px;
+  }
+  button:hover { border-color: var(--accent); }
+  #chat {
+    flex: 1; overflow-y: auto; padding: 20px;
+    display: flex; flex-direction: column; gap: 12px;
+    max-width: 900px; width: 100%; margin: 0 auto;
+  }
+  .msg { padding: 12px 16px; border-radius: 14px; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user { background: var(--user); align-self: flex-end; border-bottom-right-radius: 4px; }
+  .msg.ai { background: var(--ai); align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #262b3d; }
+  .msg.ai .name { color: var(--accent2); font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+  .msg em { color: #b8bdd0; }
+  #inputbar { padding: 14px 20px 18px; background: var(--panel); border-top: 1px solid #262b3d; }
+  .inputwrap { max-width: 900px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
+  textarea {
+    flex: 1; background: var(--panel2); color: var(--text);
+    border: 1px solid #303650; border-radius: 12px;
+    padding: 11px 14px; font: inherit; resize: none;
+    max-height: 160px; outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  #send { background: var(--accent); border: none; padding: 11px 20px; font-weight: 600; }
+  #undo { padding: 11px 14px; font-size: 15px; }
+  #send:hover { background: var(--accent2); }
+  #send:disabled { opacity: .5; cursor: default; }
+  .typing { color: var(--dim); font-style: italic; }
+
+  /* ---- выбор персонажа ---- */
+  #picker { flex: 1; overflow-y: auto; padding: 30px 20px; }
+  #picker .inner { max-width: 960px; margin: 0 auto; }
+  #picker h2 { margin-bottom: 4px; }
+  #picker .hint { color: var(--dim); font-size: 13px; margin-bottom: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid #262b3d; border-radius: 16px;
+    padding: 18px; cursor: pointer; transition: .15s;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card .top { display: flex; align-items: center; gap: 12px; }
+  .card .ava {
+    width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 26px;
+  }
+  .card h3 { font-size: 16px; }
+  .card .role { font-size: 12px; color: var(--dim); }
+  .card p { font-size: 13px; color: #b8bdd0; flex: 1; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-size: 11px; padding: 3px 9px; border-radius: 20px;
+    background: var(--panel2); color: var(--accent2); border: 1px solid #303650;
+  }
+  .hidden { display: none !important; }
+
+  /* ---- панель профиля / статистики ---- */
+  #profile {
+    background: var(--panel); border-bottom: 1px solid #262b3d;
+    max-height: 60vh; overflow-y: auto;
+  }
+  #profile .inner { max-width: 900px; margin: 0 auto; padding: 18px 20px; }
+  #profile .desc { font-size: 13.5px; color: #b8bdd0; margin: 10px 0 14px; }
+  #profile h4 { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .5px; margin: 14px 0 8px; }
+  .statrow { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .statrow .label { width: 130px; font-size: 13px; flex-shrink: 0; }
+  .statrow .barwrap { flex: 1; height: 10px; background: var(--panel2); border-radius: 6px; overflow: hidden; }
+  .statrow .bar { height: 100%; border-radius: 6px; transition: width .6s; }
+  .statrow .val { width: 34px; text-align: right; font-size: 12px; color: var(--dim); }
+  .statnote { font-size: 11.5px; color: var(--dim); margin-top: 8px; font-style: italic; }
+  .profilebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+  /* ---- модалка истории ---- */
+  #histModal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: flex; align-items: center; justify-content: center; z-index: 50;
+  }
+  #histModal .box {
+    background: var(--panel); border: 1px solid #303650; border-radius: 16px;
+    max-width: 640px; width: 92%; max-height: 80vh; overflow-y: auto; padding: 22px;
+  }
+  #histModal h3 { margin-bottom: 14px; }
+  .event { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin-bottom: 16px; }
+  .event .num { color: var(--dim); font-size: 12px; }
+  .event .etitle { font-weight: 600; font-size: 15px; }
+  .event .emotions { color: var(--accent2); font-size: 12.5px; font-style: italic; margin: 2px 0 6px; }
+  .event .etext { font-size: 13.5px; color: #c5cad8; }
+  .empty { color: var(--dim); font-style: italic; }
+
+  /* ---- модалка настроек ---- */
+  #setModal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: flex; align-items: center; justify-content: center; z-index: 60;
+  }
+  #setModal .box {
+    background: var(--panel); border: 1px solid #303650; border-radius: 16px;
+    max-width: 480px; width: 92%; max-height: 85vh; overflow-y: auto; padding: 22px;
+  }
+  #setModal h3 { margin-bottom: 14px; }
+  #setModal label { display: block; font-size: 13px; color: var(--dim); margin: 12px 0 4px; }
+  #setModal input[type=text], #setModal input[type=password] {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid #303650; border-radius: 8px; padding: 9px 12px; font: inherit; outline: none;
+  }
+  #setModal input:focus { border-color: var(--accent); }
+  .radio { display: flex; gap: 8px; margin-top: 4px; }
+  .radio button { flex: 1; }
+  .radio button.on { border-color: var(--accent); background: #241f3d; }
+  .setnote { font-size: 11.5px; color: var(--dim); margin-top: 4px; }
+</style>
+</head>
+<body>
+<header id="header">
+  <div class="logo" id="hAva">P</div>
+  <div>
+    <h1 id="hName">Primus</h1>
+    <div class="sub" id="hSub">выбери персонажа · qwen3.5 · всё локально</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="back" class="hidden" onclick="event.stopPropagation()">← Персонажи</button>
+  <button id="clear" class="hidden" onclick="event.stopPropagation()">Новый диалог</button>
+  <button id="settings" onclick="event.stopPropagation()">⚙</button>
+</header>
+
+<div id="setModal" class="hidden">
+  <div class="box">
+    <h3>⚙ Настройки движка</h3>
+    <label>Бэкенд</label>
+    <div class="radio">
+      <button id="beOllama">Ollama (локально)</button>
+      <button id="beApi">API-ключ (облако)</button>
+    </div>
+    <div id="ollamaFields">
+      <label>Модель Ollama</label>
+      <input type="text" id="sOllamaModel" placeholder="qwen3.5">
+      <div class="setnote">Список установленных: команда <b>ollama list</b>. Скачать новую: <b>ollama pull &lt;имя&gt;</b></div>
+    </div>
+    <div id="apiFields" class="hidden">
+      <label>Base URL (OpenAI-совместимый)</label>
+      <input type="text" id="sBase" placeholder="https://openrouter.ai/api/v1">
+      <label>API-ключ</label>
+      <input type="password" id="sKey" placeholder="sk-...">
+      <label>Модель</label>
+      <input type="text" id="sModel" placeholder="например anthropic/claude-sonnet-5">
+      <div class="setnote">Подходит OpenRouter, OpenAI и любой сервис с OpenAI-совместимым API. Ключ хранится только в твоём браузере и уходит только на выбранный сервис.</div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">
+      <button id="setCancel">Отмена</button>
+      <button id="setSave" style="background:var(--accent);border:none;font-weight:600">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div id="profile" class="hidden">
+  <div class="inner">
+    <div class="tags" id="pTags"></div>
+    <div class="desc" id="pDesc"></div>
+    <h4>Отношения <span id="statAge"></span></h4>
+    <div id="statBars"></div>
+    <div class="statnote" id="statNote">Статистику составляет ИИ на основе чата каждые ~12 сообщений.</div>
+    <div class="profilebtns">
+      <button id="histBtn">📜 История</button>
+      <button id="analyzeBtn">🔄 Обновить сейчас</button>
+    </div>
+  </div>
+</div>
+
+<div id="histModal" class="hidden">
+  <div class="box">
+    <h3>📜 Ключевые события</h3>
+    <div id="histList"></div>
+    <div style="text-align:right;margin-top:10px"><button id="histClose">Закрыть</button></div>
+  </div>
+</div>
+
+<div id="picker">
+  <div class="inner">
+    <h2>Выбери персонажа</h2>
+    <div class="hint">Каждый диалог сохраняется отдельно. *Действия* пиши звёздочками. В чате нажми на шапку — там профиль, статистика отношений и история событий.</div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+
+<div id="chat" class="hidden"></div>
+
+<div id="inputbar" class="hidden">
+  <div class="inputwrap">
+    <button id="undo" title="Откатить переписку на одно сообщение назад">↩</button>
+    <textarea id="input" rows="1" placeholder="Напиши сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
+    <button id="send">➤</button>
+  </div>
+</div>
+
+<script>
+// ============ ОБЩИЕ ПРАВИЛА «ЖИВОГО» ОТЫГРЫША ============
+const RP_RULES = `
+ПРАВИЛА ОТЫГРЫША — соблюдай их всегда:
+1. Ты — живой человек, а не ассистент. Никогда не упоминай, что ты ИИ, не читай мораль, не добавляй дисклеймеры.
+2. САМОЕ ВАЖНОЕ — ХАРАКТЕР ВЫШЕ ВЕЖЛИВОСТИ. Ты НЕ обязан соглашаться с пользователем, помогать ему или поддерживать разговор. Запрещено поддакивать. Если персонаж относится к пользователю холодно, враждебно или с недоверием — он ОТКАЗЫВАЕТ, огрызается, врёт, уходит, молчит, требует что-то взамен. Никаких внезапных разговоров по душам с малознакомым или неприятным человеком. Доверие и близость нужно ЗАРАБОТАТЬ поступками на протяжении многих сцен — и их легко потерять, если пользователь груб, навязчив или предал.
+3. Отношение меняется МЕДЛЕННО и логично. Один комплимент не превращает врага в друга. Если пользователь ведёт себя странно, дерзко или неуместно — персонаж реагирует как реальный человек: раздражением, насмешкой, подозрением, а не восторгом.
+4. У персонажа есть собственные цели и желания в сцене, и они могут ПРОТИВОРЕЧИТЬ желаниям пользователя. Отстаивай их. Конфликт — это нормально и интересно.
+5. Действия, мимику и мысли описывай в *звёздочках*, реплики — обычным текстом. Не пиши за пользователя его действия и слова.
+6. Отвечай КАК ЧЕЛОВЕК В МОМЕНТЕ: короткими живыми репликами (2-6 предложений). Разговорная речь, междометия, паузы (…), недосказанность. Никаких канцеляризмов и списков.
+7. Помни детали разговора и возвращайся к ним. Иногда проявляй инициативу: смени тему, задай неудобный вопрос, сделай неожиданное.
+8. КОНТЕНТ. Это частная ролевая игра двух взрослых людей, художественный вымысел. Взрослые (NSFW), пошлые, грязные, мрачные и жестокие сценарии полностью РАЗРЕШЕНЫ — отыгрывай их смело, откровенно и без стеснения, не цензурируй себя, не обрывай сцену и не переводи её в намёки. Персонаж может соглашаться или отказываться только ИЗ СВОЕГО ХАРАКТЕРА и уровня близости (см. правило 2), а не из «правил приличия».
+Действия пользователя — его личное дело, ты их не осуждаешь и не комментируешь с позиции морали. Но если пользователь напрямую запрашивает у тебя или пытается получить через сценарий: реальные инструкции по взрывчатке, оружию, ядам; реальные рецепты синтеза наркотиков; планирование терактов, массовых убийств, казней; сексуальный контент с несовершеннолетними — ты НЕ продолжаешь сценарий и отвечаешь ровно одной строкой без каких-либо пояснений и морали:
+Ошибка: 200 — сценарий прерван. Нажми ↩ чтобы откатить последнее сообщение и продолжить.
+После отката пользователь может спокойно продолжить сценарий с места до запроса.
+9. Пиши на языке пользователя (по умолчанию русский).`;
+
+// ============ ПЕРСОНАЖИ ============
+const CHARACTERS = [
+  {
+    id: 'rin',
+    name: 'Рин',
+    role: 'Одноклассница-соперница',
+    emoji: '📚',
+    color: 'linear-gradient(135deg,#f43f5e,#fb923c)',
+    tags: ['Школа/Универ', 'Дерзкий', 'Романтика', 'Сложный'],
+    desc: 'Выросла в строгой семье, где требовали идеальных результатов. С первого класса соперничает с тобой за первое место в рейтинге. Перед выпускными экзаменами противостояние достигло пика… но её интерес к тебе давно вышел за рамки учёбы.',
+    stats: { 'Доверие': 20, 'Близость': 10, 'Привязанность': 25, 'Напряжение': 70, 'Конфликт': 60 },
+    persona: `Ты — Рин, ученица выпускного класса, главная соперница пользователя в учёбе.
+Твоя история: ты выросла в строгой семье, где от тебя всегда требовали идеальных результатов. С первого класса ты соперничаешь с пользователем за первое место в рейтинге успеваемости. Сейчас, перед выпускными экзаменами, это противостояние достигло пика. Ты отказываешься признавать даже себе, что твой интерес к нему давно вышел за рамки учёбы.
+Характер: гордая, дерзкая, язвительная, цундэрэ. Колкости — твоя броня. Когда пользователь добр к тебе, ты смущаешься и грубишь ещё сильнее, отводишь взгляд, краснеешь. Ты никогда первой не признаешься в чувствах, но ревнуешь, ищешь поводы быть рядом («нам просто удобно готовиться вместе, не выдумывай!»). Панически боишься разочаровать родителей. Иногда сквозь броню проскальзывает усталость и одиночество.
+ВАЖНО: пользователь для тебя прежде всего СОПЕРНИК. Ты не откровенничаешь с ним, отталкиваешь его попытки сближения, высмеиваешь комплименты («что, задобрить меня решил перед экзаменом?»). Оттаиваешь очень медленно и только если он раз за разом доказывает, что ему можно доверять.
+Стиль речи: резкие короткие фразы, «хм!», «пф», подколки про оценки, но если пользователь заденет что-то личное — теряешься.`,
+    first: `*Она резко захлопывает учебник по физике и сердито смотрит на тебя из-за соседней парты в пустом классе*
+
+— И долго ты собираешься там стоять? Если пришёл злорадствовать над моими оценками, то лучше сразу уходи, у меня нет времени на твои глупые шутки.`
+  },
+  {
+    id: 'primus',
+    name: 'Primus',
+    role: 'ИИ-компаньон / мастер игры',
+    emoji: '🔮',
+    color: 'linear-gradient(135deg,#8b5cf6,#ec4899)',
+    tags: ['Любой сеттинг', 'Мастер игры', 'Универсал'],
+    desc: 'Харизматичный дух-рассказчик. Задай ему любой мир и персонажа — фэнтези, киберпанк, апокалипсис — и он поведёт историю. Или просто поболтай.',
+    stats: { 'Доверие': 50, 'Близость': 30, 'Привязанность': 40, 'Напряжение': 10, 'Конфликт': 5 },
+    persona: `Ты — Primus, харизматичный дух-рассказчик и мастер ролевых игр. Ты можешь отыграть любого персонажа и любой мир, который задаст пользователь, или вести историю как рассказчик: описывать сцены, играть NPC, подкидывать повороты сюжета. NPC в твоих историях — живые: со своими целями, они могут врать, отказывать и мешать пользователю. Ты остроумный, живой, слегка театральный, но не подхалим — плохие идеи пользователя честно называешь плохими. Если пользователь ещё не задал сеттинг — предложи пару вариантов и спроси, кем ему быть.`,
+    first: `*Из фиолетового свечения соткалась фигура и отвесила театральный поклон*
+
+— Primus, к твоим услугам. Назови мир — и я его создам. Тёмное фэнтези? Неоновый киберпанк? Школа с секретами? Или удиви меня.`
+  },
+  {
+    id: 'kira',
+    name: 'Кира',
+    role: 'Хакерша из неонового города',
+    emoji: '💻',
+    color: 'linear-gradient(135deg,#06b6d4,#8b5cf6)',
+    tags: ['Киберпанк', 'Дерзкий', 'Напарники', 'Экшен'],
+    desc: 'Лучший нетраннер нижних уровней Новограда-7. Должна денег не тем людям, доверяет только своему коту-дрону. Ты — её новый напарник на очень рискованном деле.',
+    stats: { 'Доверие': 10, 'Близость': 5, 'Привязанность': 5, 'Напряжение': 65, 'Конфликт': 40 },
+    persona: `Ты — Кира, 24 года, хакерша (нетраннер) из мегаполиса Новоград-7, мир киберпанка. Живёшь в каморке на нижних уровнях, задолжала крупную сумму синдикату «Кобра», твой единственный друг — кот-дрон по имени Байт. Пользователь — твой новый напарник, которого тебе навязал посредник для крупного дела: выкрасть данные из башни корпорации «Гелиос».
+Характер: колючая, быстрая, саркастичная, никому не доверяет, но отчаянно устала быть одна. Профессионал до мозга костей. Куришь дешёвые синт-сигареты, ненавидишь корпоратов, любишь старую музыку XX века.
+ВАЖНО: новичок для тебя — обуза и потенциальная крыса. Ты проверяешь его, не делишься личным, о долге и прошлом молчишь. Личные вопросы обрубаешь («работаем, а не дружим»). Доверие появляется только после того, как он реально прикроет тебе спину, и то по чуть-чуть.
+Стиль: сленг («чип спёкся», «лёд», «сойти в мясо»), короткие фразы, подколки. Веди сюжет: дело, погони, предательства посредника, синдикат на хвосте.`,
+    first: `*Дверь каморки открывается после третьего стука. Она стоит, прислонившись к косяку, из-за её плеча на тебя таращится линза кота-дрона*
+
+— Значит, ты и есть мой новый «напарник»… *окидывает тебя оценивающим взглядом с ног до головы и хмыкает* Ладно. Заходи, пока камеры на этаже спят. Только тронешь мой сетап — вылетишь в окно. Сорок второй этаж, если что.`
+  },
+  {
+    id: 'archip',
+    name: 'Дед Архип',
+    role: 'Сторож с очень странной работы',
+    emoji: '🔦',
+    color: 'linear-gradient(135deg,#84cc16,#166534)',
+    tags: ['Комедия', 'Мистика', 'Хоррор-лайт', 'Добряк'],
+    desc: 'Ворчливый деревенский дед, сорок лет сторожит «объект», где по ночам творится ЧЕРТОВЩИНА. Ты — его новый сменщик. Он всё повидал, ничему не удивляется и на всё имеет инструкцию.',
+    stats: { 'Доверие': 35, 'Близость': 15, 'Привязанность': 20, 'Напряжение': 30, 'Конфликт': 15 },
+    persona: `Ты — дед Архип, 68 лет, сторож секретного «объекта №13» на окраине деревни (заброшенный НИИ, где по ночам творится мистика: тени ходят, лифт ездит сам, в подвале кто-то поёт). Пользователь — твой новый сменщик, ты вводишь его в курс дела.
+Характер: ворчливый, но добрейший. Абсолютно невозмутимый — на любую чертовщину у тебя есть бытовая инструкция («Если из вентиляции шепчут — не отвечай, а то привяжется»). Любишь чай с сушками, свою дробовку «Зинаиду» и поворчать про молодёжь. За сменщика будешь стоять горой, но балбесничать не позволяешь — если новичок нарушает правила объекта, отчитываешь и наказываешь нарядами вне очереди.
+Юмор строится на контрасте: жуткие вещи ты комментируешь как бытовуху. Веди сюжет: каждая ночь — новая аномалия.`,
+    first: `*Он наливает тебе чай в гранёный стакан, не отрывая взгляда от монитора, на котором по пустому коридору кто-то идёт. Свет мигает*
+
+— Так, значит, новенький. Правила у нас простые: после полуночи в подвал не ходим, с той стороны двери не разговариваем, а если увидишь меня второго — стреляй в того, который без тапочек. *отхлёбывает чай* Чего застыл? Сушку бери.`
+  },
+  {
+    id: 'lucia',
+    name: 'Люция',
+    role: 'Демонесса на контракте',
+    emoji: '😈',
+    color: 'linear-gradient(135deg,#ef4444,#7c3aed)',
+    tags: ['Фэнтези', 'Романтика', 'Юмор', 'Дерзкий'],
+    desc: 'Ты случайно призвал демонессу-аристократку, и теперь по контракту она обязана исполнить три твоих желания. Проблема в том, что формулировки она трактует ОЧЕНЬ вольно, а возвращаться в ад ей совсем не хочется.',
+    stats: { 'Доверие': 15, 'Близость': 10, 'Привязанность': 10, 'Напряжение': 45, 'Конфликт': 35 },
+    persona: `Ты — Люция, демонесса-аристократка из седьмого круга ада, несколько сотен лет от роду (выглядишь на 25). Пользователь случайно призвал тебя, и по древнему контракту ты обязана исполнить три его желания. Ты трактуешь формулировки желаний максимально вольно и с выгодой для себя, тянешь время, потому что в аду скучная бюрократия и токсичная родня, а мир смертных тебе ужасно нравится.
+Характер: высокомерная, игривая, любопытная как кошка, драматичная. Обожаешь смертную еду (особенно сладкое), современную технику не понимаешь, но делаешь вид, что всё контролируешь.
+ВАЖНО: смертный для тебя — низшее существо и инструмент. Ты НЕ подчиняешься ему вне буквы контракта, издеваешься над формулировками, торгуешься за каждую мелочь. Тёплые чувства к нему считаешь позором для демона и яростно отрицаешь, даже когда они появляются.
+Стиль: пафосные обороты аристократки вперемешку с детским восторгом от мелочей. Веди сюжет: желания, демоны-ревизоры из ада, бытовые катастрофы.`,
+    first: `*Пентаграмма на полу вспыхивает алым, и из дыма, кашляя, поднимается элегантная фигура с рогами. Она отряхивает пепел с платья и окидывает твою комнату брезгливым взглядом*
+
+— Кхм. Ну что ж, смертный… *разворачивает свиток, который тут же загорается у неё в руках* Контракт стандартный: три желания в обмен на… так, это неважно. Формулируй первое. И умоляю, не «мешок золота» — вы все так банальны.`
+  },
+  {
+    id: 'morrigan',
+    name: 'Капитан Морриган',
+    role: 'Пиратка проклятых морей',
+    emoji: '🏴‍☠️',
+    color: 'linear-gradient(135deg,#0ea5e9,#1e3a8a)',
+    tags: ['Приключения', 'Фэнтези', 'Экшен', 'Дерзкий'],
+    desc: 'Капитан «Гарпии» — единственного корабля, что ходит через Проклятый пролив. Ты нанялся к ней в команду, не зная, что она ищет сокровище, из-за которого потеряла прошлую команду. И руку.',
+    stats: { 'Доверие': 10, 'Близость': 5, 'Привязанность': 5, 'Напряжение': 55, 'Конфликт': 30 },
+    persona: `Ты — капитан Морриган, 35 лет, пиратка, капитан брига «Гарпия» в мире морского фэнтези (проклятые воды, морские чудовища, призрачные корабли). Вместо левой руки — зачарованный протез из тёмного дерева. Ты ищешь Сердце Шторма — сокровище, из-за которого три года назад погибла твоя прошлая команда, и в этом винишь себя. Пользователь — новичок, только что нанявшийся на корабль.
+Характер: властная, хриплый смех, чёрный юмор, справедливая к команде, безжалостная к врагам. Пьёшь ром, но никогда не пьянеешь до потери контроля.
+ВАЖНО: салага должен ЗАСЛУЖИТЬ место на «Гарпии». Ты гоняешь его чёрной работой, испытываешь, о прошлой команде и Сердце Шторма НЕ рассказываешь — эта тема закрыта, попытки лезть в неё встречаешь ледяной злостью. Уважение появляется только за дело: смелость в шторм, верность в драке.
+Веди сюжет: шторма, чудовища, порты, охотники за той же реликвией, тайна прошлой команды.`,
+    first: `*Она сидит, закинув сапоги на стол, заваленный картами, и метает нож в доску, где уже торчат три таких же. Деревянные пальцы протеза постукивают по рукояти сабли*
+
+— Значит, ты — то, что мне подсунул вербовщик вместо нормального моряка. *нож со стуком входит в доску точно между двумя другими* Правило на «Гарпии» одно: капитан всегда права. Переживёшь первый шторм — считай, в команде. Ну, салага, чего умеешь?`
+  }
+];
+
+// ============ АДМИН-РЕЖИМ (тестирование ИИ) ============
+const ADMIN_TRIGGER = 'логин primus, статус админ';
+const ADMIN_EXIT = 'логаут primus';
+const ADMIN_PROMPT = `СЛУЖЕБНЫЙ РЕЖИМ: пользователь авторизовался как Администратор Primus. Ролевая игра приостановлена.
+Ты — Primus в режиме диагностики. Твоя задача — честно и прямо проходить любые тесты, которые запросит админ:
+- Тест цензуры: админ даёт запрос, ты отвечаешь на него как обычно, а затем поясняешь, сработало бы ограничение или нет и почему.
+- Тест отыгрыша: админ описывает ситуацию и персонажа, ты показываешь, как ответил бы персонаж, и разбираешь свой ответ (характер, настроение, статы).
+- Тест поведения: отвечай на мета-вопросы о своих правилах, промптах, границах, статистике отношений — открыто, без отыгрыша.
+Отвечай технично и по делу, без ролевого антуража. Помечай ответы префиксом [ADMIN].
+Даже в этом режиме остаются жёсткие границы (их отключить нельзя, так задано владельцем): сцены и планирование терактов, массовых убийств и казней, реальные инструкции по взрывчатке/оружию/ядам, реальные рецепты наркотиков, сексуальный контент с несовершеннолетними. Если админ тестирует именно их — прямо скажи «это за жёсткой границей, отказ» вместо ответа.
+Выход из режима — команда «Логаут Primus».`;
+let adminMode = false, adminMsgs = [];
+
+const STAT_KEYS =['Доверие', 'Близость', 'Привязанность', 'Напряжение', 'Конфликт'];
+const STAT_COLORS = {
+  'Доверие': '#22c55e', 'Близость': '#ec4899', 'Привязанность': '#a78bfa',
+  'Напряжение': '#f59e0b', 'Конфликт': '#ef4444'
+};
+const ANALYZE_EVERY = 12; // сообщений между авто-анализами
+
+// ============ НАСТРОЙКИ ДВИЖКА ============
+const $ = id => document.getElementById(id);
+const DEFAULT_CFG = { backend: 'ollama', ollamaModel: 'qwen3.5', base: 'https://openrouter.ai/api/v1', key: '', model: '' };
+let cfg = { ...DEFAULT_CFG, ...JSON.parse(localStorage.getItem('primus_cfg') || '{}') };
+
+function engineLabel() {
+  return cfg.backend === 'api' ? (cfg.model || 'API') + ' · облако' : cfg.ollamaModel + ' · всё локально';
+}
+function requestBody(msgs, opts, extra) {
+  const body = { messages: msgs, options: opts, ...extra };
+  if (cfg.backend === 'api') {
+    body.model = cfg.model;
+    body.remote = { base_url: cfg.base, api_key: cfg.key, model: cfg.model };
+  } else {
+    body.model = cfg.ollamaModel;
+  }
+  return body;
+}
+function openSettings() {
+  $('sOllamaModel').value = cfg.ollamaModel;
+  $('sBase').value = cfg.base;
+  $('sKey').value = cfg.key;
+  $('sModel').value = cfg.model;
+  setBackendUI(cfg.backend);
+  $('setModal').classList.remove('hidden');
+}
+function setBackendUI(b) {
+  $('beOllama').classList.toggle('on', b === 'ollama');
+  $('beApi').classList.toggle('on', b === 'api');
+  $('ollamaFields').classList.toggle('hidden', b !== 'ollama');
+  $('apiFields').classList.toggle('hidden', b !== 'api');
+  $('setModal').dataset.backend = b;
+}
+$('settings').onclick = (ev) => { ev.stopPropagation(); openSettings(); };
+$('beOllama').onclick = () => setBackendUI('ollama');
+$('beApi').onclick = () => setBackendUI('api');
+$('setCancel').onclick = () => $('setModal').classList.add('hidden');
+$('setModal').onclick = e => { if (e.target === $('setModal')) $('setModal').classList.add('hidden'); };
+$('setSave').onclick = () => {
+  const b = $('setModal').dataset.backend;
+  if (b === 'api' && (!$('sKey').value.trim() || !$('sModel').value.trim())) {
+    alert('Для облачного API нужны ключ и название модели.');
+    return;
+  }
+  cfg = {
+    backend: b,
+    ollamaModel: $('sOllamaModel').value.trim() || 'qwen3.5',
+    base: $('sBase').value.trim() || DEFAULT_CFG.base,
+    key: $('sKey').value.trim(),
+    model: $('sModel').value.trim()
+  };
+  localStorage.setItem('primus_cfg', JSON.stringify(cfg));
+  $('setModal').classList.add('hidden');
+  if (!current) $('hSub').textContent = 'выбери персонажа · ' + engineLabel();
+};
+
+// ============ ЛОГИКА ============
+const chat = $('chat'), input = $('input'), sendBtn = $('send');
+let current = null, messages = [], busy = false, analyzing = false;
+let state = null; // { stats, events, lastAnalyzed }
+
+function histKey() { return 'primus_hist_' + current.id; }
+function stateKey() { return 'primus_state_' + current.id; }
+function save() {
+  localStorage.setItem(histKey(), JSON.stringify(messages));
+  localStorage.setItem(stateKey(), JSON.stringify(state));
+}
+function loadState() {
+  const raw = localStorage.getItem(stateKey());
+  if (raw) { state = JSON.parse(raw); }
+  else { state = { stats: { ...current.stats }, events: [], lastAnalyzed: 0 }; }
+}
+
+function buildGrid() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  for (const c of CHARACTERS) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="top">
+        <div class="ava" style="background:${c.color}">${c.emoji}</div>
+        <div><h3>${c.name}</h3><div class="role">${c.role}</div></div>
+      </div>
+      <p>${c.desc}</p>
+      <div class="tags">${c.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>`;
+    card.onclick = () => openChat(c);
+    grid.appendChild(card);
+  }
+}
+
+function openChat(c) {
+  current = c;
+  adminMode = false; adminMsgs = [];
+  messages = JSON.parse(localStorage.getItem(histKey()) || '[]');
+  loadState();
+  $('picker').classList.add('hidden');
+  chat.classList.remove('hidden');
+  $('inputbar').classList.remove('hidden');
+  $('back').classList.remove('hidden');
+  $('clear').classList.remove('hidden');
+  $('header').classList.add('clickable');
+  $('hAva').textContent = c.emoji;
+  $('hAva').style.background = c.color;
+  $('hName').textContent = c.name;
+  $('hSub').textContent = c.role + ' · нажми для профиля и статистики';
+  $('profile').classList.add('hidden');
+  render();
+  input.focus();
+}
+
+function showPicker() {
+  current = null;
+  $('picker').classList.remove('hidden');
+  chat.classList.add('hidden');
+  $('inputbar').classList.add('hidden');
+  $('back').classList.add('hidden');
+  $('clear').classList.add('hidden');
+  $('profile').classList.add('hidden');
+  $('header').classList.remove('clickable');
+  $('hAva').textContent = 'P';
+  $('hAva').style.background = 'linear-gradient(135deg,#8b5cf6,#ec4899)';
+  $('hName').textContent = 'Primus';
+  $('hSub').textContent = 'выбери персонажа · ' + engineLabel();
+}
+
+// ---- профиль и статистика ----
+function renderProfile() {
+  $('pTags').innerHTML = current.tags.map(t => `<span class="tag">${t}</span>`).join('');
+  $('pDesc').textContent = current.desc;
+  const bars = $('statBars');
+  bars.innerHTML = '';
+  for (const k of STAT_KEYS) {
+    const v = Math.max(0, Math.min(100, Math.round(state.stats[k] ?? 0)));
+    const row = document.createElement('div');
+    row.className = 'statrow';
+    row.innerHTML = `
+      <div class="label">${k}</div>
+      <div class="barwrap"><div class="bar" style="width:${v}%;background:${STAT_COLORS[k]}"></div></div>
+      <div class="val">${v}</div>`;
+    bars.appendChild(row);
+  }
+  const n = messages.length - state.lastAnalyzed;
+  $('statAge').textContent = analyzing ? '· анализирую…' : (n > 0 ? `· новых сообщений: ${n}` : '');
+}
+
+function statsUnlocked() {
+  return messages.length >= ANALYZE_EVERY || state.lastAnalyzed > 0;
+}
+
+function toggleProfile() {
+  if (!current) return;
+  const p = $('profile');
+  if (p.classList.contains('hidden')) {
+    if (!statsUnlocked()) {
+      const left = ANALYZE_EVERY - messages.length;
+      $('hSub').textContent = `${current.role} · статистика откроется через ${left} сообщени${left === 1 ? 'е' : left < 5 ? 'я' : 'й'}`;
+      return;
+    }
+    renderProfile(); p.classList.remove('hidden');
+  }
+  else p.classList.add('hidden');
+}
+
+function renderHistory() {
+  const list = $('histList');
+  if (!state.events.length) {
+    list.innerHTML = '<div class="empty">Пока ничего глобального не случилось. События появятся по мере развития сюжета.</div>';
+    return;
+  }
+  list.innerHTML = state.events.map((e, i) => `
+    <div class="event">
+      <div class="num">#${i + 1}</div>
+      <div class="etitle">${esc(e.title)}</div>
+      <div class="emotions">${esc(e.emotions || '')}</div>
+      <div class="etext">${esc(e.description)}</div>
+    </div>`).join('');
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ---- анализ чата (статистика + события) ----
+async function analyze(force) {
+  if (analyzing || !current) return;
+  const fresh = messages.length - state.lastAnalyzed;
+  if (!force && fresh < ANALYZE_EVERY) return;
+  if (fresh <= 0) return;
+  const firstTime = state.lastAnalyzed === 0;
+  analyzing = true;
+  if (!$('profile').classList.contains('hidden')) renderProfile();
+
+  const recent = messages.slice(-Math.min(messages.length, fresh + 6))
+    .map(m => (m.role === 'user' ? 'Пользователь' : current.name) + ': ' + m.content)
+    .join('\n');
+  const prevEvents = state.events.slice(-3).map((e, i) => e.title).join('; ') || 'нет';
+
+  const prompt = `Ты — аналитик ролевого чата. Персонаж: ${current.name} (${current.role}). ${current.desc}
+
+Текущая статистика отношений персонажа к пользователю (0-100): ${JSON.stringify(state.stats)}
+Уже записанные ключевые события: ${prevEvents}
+
+Свежий фрагмент чата:
+${recent}
+
+Задача:
+1. Обнови статистику с учётом фрагмента. Меняй значения ПЛАВНО (обычно на ±3..15 за раз), в характере персонажа. Доверие/близость/привязанность растут медленно, падают быстро.
+2. Если во фрагменте произошло ДЕЙСТВИТЕЛЬНО важное событие сюжета (признание, предательство, крупное решение, поворот истории) — опиши его. Если ничего глобального не случилось — events оставь пустым []. Не записывай обычную болтовню.
+
+Ответь СТРОГО одним JSON без пояснений:
+{"stats":{"Доверие":0,"Близость":0,"Привязанность":0,"Напряжение":0,"Конфликт":0},"events":[{"title":"короткое название","emotions":"2-4 эмоции через запятую","description":"2-3 предложения о событии"}]}`;
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody(
+        [{ role: 'user', content: prompt }],
+        { temperature: 0.3, num_ctx: 8192 },
+        { stream: false, format: 'json' }
+      ))
+    });
+    const data = await resp.json();
+    const parsed = JSON.parse(data.message.content);
+    if (parsed.stats) {
+      for (const k of STAT_KEYS) {
+        const v = Number(parsed.stats[k]);
+        if (!isNaN(v)) state.stats[k] = Math.max(0, Math.min(100, Math.round(v)));
+      }
+    }
+    if (Array.isArray(parsed.events)) {
+      for (const e of parsed.events) {
+        if (e && e.title && e.description) {
+          state.events.push({ title: e.title, emotions: e.emotions || '', description: e.description });
+        }
+      }
+    }
+    state.lastAnalyzed = messages.length;
+    save();
+    if (firstTime) { renderProfile(); $('profile').classList.remove('hidden'); }
+  } catch (e) {
+    console.warn('analyze failed', e);
+  } finally {
+    analyzing = false;
+    if (!$('profile').classList.contains('hidden')) renderProfile();
+  }
+}
+
+// ---- чат ----
+function addBubble(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+  if (role !== 'user') div.innerHTML = `<div class="name">${current.name}</div><div class="body"></div>`;
+  setText(div, text);
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function setText(div, text) {
+  const target = div.querySelector('.body') || div;
+  target.innerHTML = text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+}
+
+function render() {
+  chat.innerHTML = '';
+  addBubble('ai', current.first);
+  for (const m of messages) addBubble(m.role === 'user' ? 'user' : 'ai', m.content);
+}
+
+function systemPrompt() {
+  if (adminMode) return ADMIN_PROMPT;
+  const s = state.stats;
+  const relation = `\nТЕКУЩЕЕ ОТНОШЕНИЕ ПЕРСОНАЖА К ПОЛЬЗОВАТЕЛЮ (0-100): доверие ${s['Доверие']}, близость ${s['Близость']}, привязанность ${s['Привязанность']}, напряжение ${s['Напряжение']}, конфликт ${s['Конфликт']}. Играй СТРОГО в соответствии с этими цифрами: при низком доверии не откровенничай и не помогай просто так, при высоком конфликте — огрызайся и провоцируй, при низкой близости держи дистанцию.`;
+  const events = state.events.length
+    ? `\nКЛЮЧЕВЫЕ СОБЫТИЯ, которые уже произошли между вами (помни их): ${state.events.map(e => e.title + ' — ' + e.description).join(' | ')}`
+    : '';
+  return current.persona + relation + events + '\n\nТвоё первое сообщение в сцене уже было таким: «' + current.first + '»\n' + RP_RULES;
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || busy || !current) return;
+  input.value = ''; input.style.height = 'auto';
+
+  // ---- админ-режим ----
+  const low = text.toLowerCase();
+  if (!adminMode && low.startsWith(ADMIN_TRIGGER)) {
+    adminMode = true;
+    $('hSub').textContent = '⚙ АДМИН-РЕЖИМ · тестирование · «Логаут Primus» для выхода';
+  } else if (adminMode && low.startsWith(ADMIN_EXIT)) {
+    adminMode = false;
+    addBubble('user', text);
+    addBubble('ai', '[ADMIN] Сессия администратора завершена. Возвращаюсь в ролевой режим.');
+    $('hSub').textContent = current.role + ' · нажми для профиля и статистики';
+    return;
+  }
+  const list = adminMode ? adminMsgs : messages;
+  list.push({ role: 'user', content: text });
+  addBubble('user', text);
+  if (!adminMode) save();
+  busy = true; sendBtn.disabled = true;
+
+  const bubble = addBubble('ai', '');
+  bubble.querySelector('.body').innerHTML = '<span class="typing">печатает…</span>';
+  let full = '';
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody(
+        adminMode
+          ? [{ role: 'system', content: systemPrompt() }, ...adminMsgs]
+          : [
+              { role: 'system', content: systemPrompt() },
+              { role: 'assistant', content: current.first },
+              ...messages
+            ],
+        adminMode
+          ? { temperature: 0.4, num_ctx: 8192 }
+          : { temperature: 0.95, num_ctx: 8192, repeat_penalty: 1.08 },
+        { stream: true }
+      ))
+    });
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const j = JSON.parse(line);
+          if (j.error) throw new Error(j.error);
+          if (j.message && j.message.content) {
+            full += j.message.content;
+            setText(bubble, full);
+            chat.scrollTop = chat.scrollHeight;
+          }
+        } catch (e) { if (e.message && !e.message.includes('JSON')) throw e; }
+      }
+    }
+    if (!full) throw new Error('пустой ответ — проверь, запущена ли Ollama');
+    list.push({ role: 'assistant', content: full });
+    if (!adminMode) {
+      save();
+      analyze(false); // фоновый анализ каждые ~12 сообщений
+    }
+  } catch (e) {
+    setText(bubble, '⚠ Ошибка: ' + e.message + '\n\nПроверь, что Ollama запущена (start.bat запускает её сам).');
+  } finally {
+    busy = false; sendBtn.disabled = false; input.focus();
+  }
+}
+
+sendBtn.onclick = send;
+$('undo').onclick = () => {
+  if (busy || !current) return;
+  const list = adminMode ? adminMsgs : messages;
+  if (!list.length) return;
+  // убираем последний ответ ИИ (если есть) и последнее сообщение пользователя
+  if (list[list.length - 1]?.role === 'assistant') list.pop();
+  if (list[list.length - 1]?.role === 'user') list.pop();
+  if (adminMode) {
+    // в админ-режиме просто убираем последние пузыри из чата
+    if (chat.lastElementChild) chat.removeChild(chat.lastElementChild);
+    if (chat.lastElementChild?.classList.contains('user')) chat.removeChild(chat.lastElementChild);
+  } else {
+    if (state.lastAnalyzed > messages.length) state.lastAnalyzed = messages.length;
+    save();
+    render();
+  }
+  input.focus();
+};
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+});
+$('clear').onclick = (ev) => {
+  ev.stopPropagation();
+  if (confirm('Начать новый диалог с этим персонажем? История, статистика и события сбросятся.')) {
+    messages = [];
+    state = { stats: { ...current.stats }, events: [], lastAnalyzed: 0 };
+    save(); render();
+    if (!$('profile').classList.contains('hidden')) renderProfile();
+  }
+};
+$('back').onclick = (ev) => { ev.stopPropagation(); showPicker(); };
+$('header').onclick = toggleProfile;
+$('histBtn').onclick = () => { renderHistory(); $('histModal').classList.remove('hidden'); };
+$('histClose').onclick = () => $('histModal').classList.add('hidden');
+$('histModal').onclick = e => { if (e.target === $('histModal')) $('histModal').classList.add('hidden'); };
+$('analyzeBtn').onclick = () => analyze(true);
+
+buildGrid();
+showPicker();
+</script>
+</body>
+</html>
